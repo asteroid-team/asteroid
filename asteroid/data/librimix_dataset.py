@@ -28,7 +28,7 @@ class LibriMix(Dataset):
             * ``'sep_noisy'`` for two-speaker noisy source separation.
 
         sample_rate (int) : The sample rate of the sources and mixtures.
-        n_src (int) : The number of sources in the mixture.
+        n_src (int) : The number of sources in the mixture. Use 1 for ``'enh_single'``.
         segment (int, optional) : The desired sources and mixtures length in s.
 
     References
@@ -46,6 +46,8 @@ class LibriMix(Dataset):
         self.return_id = return_id
         # Get the csv corresponding to the task
         if task == "enh_single":
+            if n_src != 1:
+                raise ValueError("The 'enh_single' task requires n_src=1.")
             md_file = [f for f in os.listdir(csv_dir) if "single" in f][0]
             self.csv_path = os.path.join(self.csv_dir, md_file)
         elif task == "enh_both":
