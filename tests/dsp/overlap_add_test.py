@@ -17,3 +17,12 @@ def test_overlap_add(length, batch_size, n_src, window, window_size, hop_size):
     oladd = LambdaOverlapAdd(nnet, n_src, window_size, hop_size, window)
     oladded = oladd(mix)
     assert_close(mix.repeat(1, n_src, 1), oladded)
+
+
+@pytest.mark.parametrize("window", ["hann", None])
+def test_overlap_add_multichannel(window):
+    mix = torch.randn(3, 2, 237)
+    nnet = torch.nn.Conv1d(2, 1, kernel_size=1, bias=False)
+    oladd = LambdaOverlapAdd(nnet, n_src=1, window_size=64, window=window)
+
+    assert_close(oladd(mix), nnet(mix))

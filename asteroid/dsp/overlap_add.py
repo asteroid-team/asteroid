@@ -13,7 +13,9 @@ class LambdaOverlapAdd(torch.nn.Module):
     `asteroid-infer` CLI.
 
     Args:
-        nnet (callable): Function to apply to each segment.
+        nnet (callable): Function to apply to each segment. Receives a tensor of
+            shape (batch, window_size) for mono input or
+            (batch, channels, window_size) for multichannel input.
         n_src (Optional[int]): Number of sources in the output of nnet.
             If None, the number of sources is determined by the network's output,
             but some correctness checks cannot be performed.
@@ -88,19 +90,18 @@ class LambdaOverlapAdd(torch.nn.Module):
 
         batch, channels, n_frames = x.size()
         # Overlap and add:
-        # [batch, chans, n_frames] -> [batch, chans, win_size, n_chunks]
         unfolded = torch.nn.functional.unfold(
             x.unsqueeze(-1),
             kernel_size=(self.window_size, 1),
             padding=(self.window_size, 0),
             stride=(self.hop_size, 1),
         )
+        unfolded = unfolded.reshape(batch, channels, self.window_size, -1).squeeze(1)
 
         out = []
         n_chunks = unfolded.shape[-1]
         for frame_idx in range(n_chunks):  # for loop to spare memory
             frame = self.nnet(unfolded[..., frame_idx])
-            # user must handle multichannel by reshaping to batch
             if frame_idx == 0:
                 assert frame.ndim == 3, "nnet should return (batch, n_src, time)"
                 if self.n_src is not None:
@@ -137,7 +138,7 @@ class LambdaOverlapAdd(torch.nn.Module):
         """Forward module: segment signal, apply func, combine with OLA.
 
         Args:
-            x (:class:`torch.Tensor`): waveform signal of shape (batch, 1, time).
+            x (:class:`torch.Tensor`): waveform signal of shape (batch, channels, time).
 
         Returns:
             :class:`torch.Tensor`: The output of the lambda OLA.
