@@ -1,7 +1,6 @@
 import torch
 import numpy as np
 from torch import nn
-import torchvision
 import torch.nn.functional as F
 from pathlib import Path
 from asteroid import torch_utils
@@ -37,7 +36,7 @@ def generate_cRM(Y, S):
 
 
 def cRM_tanh_compress(M, K=10, C=0.1):
-    """CRM tanh compress.
+    """Compress a complex ratio mask into the range [-K, K].
 
     Args:
         M (torch.Tensor): crm.
@@ -49,15 +48,7 @@ def cRM_tanh_compress(M, K=10, C=0.1):
 
     """
 
-    numerator = 1 - torch.exp(-C * M)
-    numerator[numerator == inf] = 1
-    numerator[numerator == -inf] = -1
-    denominator = 1 + torch.exp(-C * M)
-    denominator[denominator == inf] = 1
-    denominator[denominator == -inf] = -1
-    crm = K * (numerator / denominator)
-
-    return crm
+    return K * torch.tanh(C * M / 2)
 
 
 def cRM_tanh_recover(O, K=10, C=0.1):
