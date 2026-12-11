@@ -6,6 +6,8 @@ class Binarize(torch.nn.Module):
     """This module transform a sequence of real numbers between 0 and 1 to a sequence of 0 or 1.
     The logic for transformation is based on thresholding and avoids jumping from 0 to 1 inadvertently.
 
+    Input and output have shape (batch, 1, time).
+
     Example:
 
         >>> binarizer = Binarize(threshold=0.5, stability=3, sample_rate=1)
@@ -79,7 +81,8 @@ def transform_to_binary_sequence(pairs, stability, sample_rate):
         # Check for fully silent or fully voice sequence
         active, check = check_silence_or_voice(active, pair)
         if check:
-            return active
+            batch_active.append(active)
+            continue
         # Counter for every set of (value, num_consecutive_occ)
         i = 0
         # Do until every every sets as been used i.e until we have same sequence length as input length
