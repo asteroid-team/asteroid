@@ -22,4 +22,13 @@ def test_Binarize():
     binarizer = Binarize(0.5, 3, 1)
     for i in range(len(inputs_list)):
         result = binarizer(inputs_list[i].unsqueeze(0).unsqueeze(0))
-        assert torch.allclose(result, expected_result_list[i])
+        assert torch.equal(result, expected_result_list[i][None, None, :])
+
+
+def test_binarize_preserves_batch_with_uniform_sequences():
+    inputs = torch.tensor([[[0.1, 0.1, 0.9, 0.9]], [[0.1] * 4], [[0.9] * 4]])
+    expected = torch.tensor([[[0.0, 0.0, 1.0, 1.0]], [[0.0] * 4], [[1.0] * 4]])
+
+    result = Binarize(threshold=0.5, stability=2, sample_rate=1)(inputs)
+
+    assert torch.equal(result, expected)
