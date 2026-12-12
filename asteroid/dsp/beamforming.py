@@ -77,17 +77,19 @@ class RTFMVDRBeamformer(Beamformer):
         mix: torch.Tensor,
         target_scm: torch.Tensor,
         noise_scm: torch.Tensor,
+        ref_mic: int = 0,
     ):
         r"""Compute and apply MVDR beamformer from the speech and noise SCM matrices.
 
         :math:`\mathbf{w} =  \displaystyle \frac{\Sigma_{nn}^{-1} \mathbf{a}}{
         \mathbf{a}^H \Sigma_{nn}^{-1} \mathbf{a}}` where :math:`\mathbf{a}` is the
-        ATF estimated from the target SCM.
+        RTF estimated from the target SCM, relative to the reference microphone.
 
         Args:
             mix (torch.ComplexTensor): shape (batch, mics, freqs, frames)
             target_scm (torch.ComplexTensor): (batch, mics, mics, freqs)
             noise_scm (torch.ComplexTensor): (batch, mics, mics, freqs)
+            ref_mic (int): reference microphone.
 
         Returns:
             Filtered mixture. torch.ComplexTensor (batch, freqs, frames)
@@ -96,6 +98,7 @@ class RTFMVDRBeamformer(Beamformer):
         # Get relative transfer function (1st PCA of Σss)
         e_val, e_vec = torch.linalg.eigh(target_scm.permute(0, 3, 1, 2))
         rtf_vect = e_vec[..., -1]  # bfm
+        rtf_vect = rtf_vect / rtf_vect[..., ref_mic, None]
         return self.from_rtf_vect(mix=mix, rtf_vec=rtf_vect.transpose(-1, -2), noise_scm=noise_scm)
 
     def from_rtf_vect(
