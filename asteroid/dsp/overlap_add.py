@@ -132,6 +132,18 @@ class LambdaOverlapAdd(torch.nn.Module):
             padding=(self.window_size, 0),
             stride=(self.hop_size, 1),
         )
+        if self.use_window:
+            # Divide by the overlap-added window so that the output gain does not
+            # depend on the window shape or on the hop size.
+            win = self.window.to(out)[None, :, None].expand(1, self.window_size, n_chunks)
+            win_sum = torch.nn.functional.fold(
+                win,
+                (n_frames, 1),
+                kernel_size=(self.window_size, 1),
+                padding=(self.window_size, 0),
+                stride=(self.hop_size, 1),
+            )
+            out = out / win_sum.clamp_min(torch.finfo(out.dtype).eps)
         return out.squeeze(-1).reshape(batch, n_src, -1)
 
     def forward(self, x):

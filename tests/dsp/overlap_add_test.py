@@ -26,3 +26,13 @@ def test_overlap_add_multichannel(window):
     oladd = LambdaOverlapAdd(nnet, n_src=1, window_size=64, window=window)
 
     assert_close(oladd(mix), nnet(mix))
+
+
+@pytest.mark.parametrize("window", ["hann", "hamming", "blackman", "triang"])
+@pytest.mark.parametrize("hop_size", [16, 32])
+def test_overlap_add_window_gain(window, hop_size):
+    # The identity network must be reconstructed for any window and hop size.
+    mix = torch.randn(2, 1, 500)
+    nnet = lambda x: x.unsqueeze(1)
+    oladd = LambdaOverlapAdd(nnet, 1, 64, hop_size, window, reorder_chunks=False)
+    assert_close(oladd(mix), mix)
