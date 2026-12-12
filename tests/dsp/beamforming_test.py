@@ -56,6 +56,38 @@ def test_mvdr(n_mics, batch_size):
     _default_beamformer_test(SoudenMVDRBeamformer(), n_mics=n_mics, batch_size=batch_size)
 
 
+def _rank_one_scene(n_mics):
+    torch.manual_seed(0)
+    atf = torch.randn(1, n_mics, 32, 1, dtype=torch.complex128)
+    speech = atf * torch.randn(1, 1, 32, 500, dtype=torch.complex128)
+    noise = 0.1 * torch.randn(1, n_mics, 32, 500, dtype=torch.complex128)
+    scm = SCM()
+    return speech, noise, scm(speech), scm(noise)
+
+
+@pytest.mark.skipif(not torch_has_complex_support, reason="No complex support ")
+@pytest.mark.parametrize("n_mics", [2, 3, 4])
+def test_rtf_mvdr_is_distortionless_at_ref_mic(n_mics):
+    # MVDR must pass the speech image at the reference mic undistorted
+    # and agree with Souden's MVDR for a rank-1 target SCM.
+    speech, noise, target_scm, noise_scm = _rank_one_scene(n_mics)
+    out_speech = RTFMVDRBeamformer()(speech, target_scm, noise_scm)
+    torch.testing.assert_close(out_speech, speech[:, 0])
+
+    mix = speech + noise
+    out_rtf = RTFMVDRBeamformer()(mix, target_scm, noise_scm)
+    out_souden = SoudenMVDRBeamformer()(mix, target_scm, noise_scm, ref_mic=0)
+    torch.testing.assert_close(out_rtf, out_souden)
+
+
+@pytest.mark.skipif(not torch_has_complex_support, reason="No complex support ")
+@pytest.mark.parametrize("n_mics", [2, 3, 4])
+def test_rtf_mvdr_ref_mic(n_mics):
+    speech, noise, target_scm, noise_scm = _rank_one_scene(n_mics)
+    out_speech = RTFMVDRBeamformer()(speech, target_scm, noise_scm, ref_mic=1)
+    torch.testing.assert_close(out_speech, speech[:, 1])
+
+
 @pytest.mark.skipif(not torch_has_complex_support, reason="No complex support ")
 @pytest.mark.parametrize("n_mics", [2, 3, 4])
 @pytest.mark.parametrize("mu", [1.0, 2.0, 0])
