@@ -56,6 +56,26 @@ def test_multichannel_model_loading():
     assert model.in_channels == new_model.in_channels
 
 
+@pytest.mark.parametrize("as_numpy", [False, True])
+def test_separate_mono_waveform(as_numpy):
+    model = ConvTasNet(
+        n_src=2, n_repeats=1, n_blocks=1, bn_chan=8, hid_chan=4, skip_chan=4, n_filters=8
+    )
+    wav = torch.linspace(-1, 1, 800)
+    expected = model.separate(wav[None, None, :])[0]
+
+    if as_numpy:
+        np.testing.assert_allclose(model.separate(wav.numpy()), expected.numpy())
+    else:
+        assert_close(model.separate(wav), expected)
+
+
+def test_separate_mono_waveform_rejects_multichannel_model():
+    model = BaseModel(sample_rate=8000, in_channels=2)
+    with pytest.raises(RuntimeError, match="Model supports 2-channel inputs"):
+        model.separate(torch.ones(800))
+
+
 def test_convtasnet_sep():
     nnet = ConvTasNet(
         n_src=2,

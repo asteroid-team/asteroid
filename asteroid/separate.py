@@ -51,7 +51,7 @@ def separate(
     Args:
         model (Separatable, for example asteroid.models.BaseModel): Model to use.
         wav (Union[torch.Tensor, numpy.ndarray, str]): waveform array/tensor.
-            Shape: 1D, 2D or 3D tensor, time last.
+            Shape: 1D, 2D or 3D tensor, time last. A 1D waveform is mono.
         output_dir (str): path to save all the wav files. If None,
             estimated sources will be saved next to the original ones.
         force_overwrite (bool): whether to overwrite existing files
@@ -91,9 +91,10 @@ def separate(
 @torch.no_grad()
 def torch_separate(model: Separatable, wav: torch.Tensor, **kwargs) -> torch.Tensor:
     """Core logic of `separate`."""
-    if model.in_channels is not None and wav.shape[-2] != model.in_channels:
+    channels = 1 if wav.ndim == 1 else wav.shape[-2]
+    if model.in_channels is not None and channels != model.in_channels:
         raise RuntimeError(
-            f"Model supports {model.in_channels}-channel inputs but found audio with {wav.shape[-2]} channels."
+            f"Model supports {model.in_channels}-channel inputs but found audio with {channels} channels. "
             f"Please match the number of channels."
         )
     # Handle device placement
