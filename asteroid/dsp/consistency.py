@@ -14,7 +14,8 @@ def mixture_consistency(
         mixture (torch.Tensor): Mixture waveform or TF representation.
         est_sources (torch.Tensor): Estimated sources waveforms or TF representations.
         src_weights (torch.Tensor): Consistency weight for each source.
-            Shape needs to be broadcastable to `est_source`.
+            Shape needs to be broadcastable to `est_sources`, e.g.,
+            (n_src, 1) for estimates of shape (batch, n_src, time).
             We make sure that the weights sum up to 1 along dim `dim`.
             If `src_weights` is None, compute them based on relative power.
         dim (int): Axis which contains the sources in `est_sources`.
@@ -49,6 +50,11 @@ def mixture_consistency(
         all_dims.pop(dim)  # Remove source axis
         all_dims.pop(0)  # Remove batch axis
         src_weights = torch.mean(est_sources**2, dim=all_dims, keepdim=True)
+    else:
+        # Align the source axis without repeating shared weights across time.
+        shape = [1] * (est_sources.ndim - src_weights.ndim) + list(src_weights.shape)
+        shape[dim] = est_sources.size(dim)
+        src_weights = src_weights.expand(shape)
     # Make sure that the weights sum up to 1
     norm_weights = torch.sum(src_weights, dim=dim, keepdim=True) + 1e-8
     src_weights = src_weights / norm_weights

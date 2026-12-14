@@ -38,3 +38,15 @@ def test_consistency_raise():
     est = torch.randn(10, 2, 160)
     with pytest.raises(RuntimeError):
         mixture_consistency(mix, est, dim=1)
+
+
+@pytest.mark.parametrize("dim", [1, -2])
+@pytest.mark.parametrize(
+    "weights, shares", [([[1.0], [3.0]], [0.25, 0.75]), ([[1.0]], [0.5, 0.5]), (1.0, [0.5, 0.5])]
+)
+def test_consistency_broadcast_weights(dim, weights, shares):
+    mix = torch.tensor([[4.0, 8.0, 12.0], [8.0, 4.0, 16.0]])
+    estimates = torch.zeros(2, 2, 3)
+    actual = mixture_consistency(mix, estimates, src_weights=torch.tensor(weights), dim=dim)
+    assert_close(actual, mix[:, None, :] * torch.tensor(shares)[None, :, None])
+    assert_close(actual.sum(dim), mix)
