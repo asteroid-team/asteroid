@@ -52,8 +52,8 @@ def on_reim(f):
     # functools.wraps keeps the original name of `f`, which might be confusing,
     # since we are creating a new function that behaves differently.
     # Both __name__ and __qualname__ are used by printing code.
-    cf.__name__ == f"{f.__name__} (complex)"
-    cf.__qualname__ == f"{f.__qualname__} (complex)"
+    cf.__name__ = f"{f.__name__} (complex)"
+    cf.__qualname__ = f"{f.__qualname__} (complex)"
     return cf
 
 
