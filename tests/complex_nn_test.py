@@ -87,3 +87,12 @@ def test_complexsinglernn(n_layers):
         imre = layer.im_module(inp.real)
         inp = cnn.torch_complex_from_reim(rere - imim, reim + imre)
     assert_close(out, inp)
+
+
+def test_onreim_renames_wrapped_function():
+    def my_func(x):
+        return x
+
+    cf = cnn.on_reim(my_func)
+    assert cf.__name__ == "my_func (complex)"
+    assert cf.__qualname__ == f"{my_func.__qualname__} (complex)"
