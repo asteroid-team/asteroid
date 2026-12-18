@@ -29,6 +29,12 @@ def xcorr(inp, ref, normalized=True, eps=1e-8):
     assert inp.size(0) == ref.size(0), "ref and inp signals should have same batch size."
     assert inp.size(2) >= ref.size(2), "Input signal should be shorter than the ref signal."
 
+    # The default epsilon rounds to zero in float16. Square and normalize
+    # in float32 so that silent windows are finite and quiet power survives.
+    promote = normalized and inp.dtype == ref.dtype == torch.float16
+    if promote:
+        inp, ref = inp.float(), ref.float()
+
     inp = inp.permute(1, 0, 2).contiguous()
     ref = ref.permute(1, 0, 2).contiguous()
     bsz = inp.size(1)
@@ -54,4 +60,5 @@ def xcorr(inp, ref, normalized=True, eps=1e-8):
         inp_norm = inp_norm.sqrt() + eps
         ref_norm = ref.norm(2, dim=2).view(1, -1, 1) + eps  # 1, inp_mics*L, 1
         out = out / (inp_norm * ref_norm)
-    return out.view(inp_mics, bsz, -1).permute(1, 0, 2).contiguous()
+    out = out.view(inp_mics, bsz, -1).permute(1, 0, 2).contiguous()
+    return out.to(torch.float16) if promote else out

@@ -23,3 +23,16 @@ def test_xcorr(seq_len_input, seq_len_ref, batch_size, n_mics_input, n_mics_ref,
                 np.testing.assert_array_almost_equal(
                     result[b, m, : len(npy_result)].numpy(), npy_result, decimal=2
                 )
+
+
+@pytest.mark.parametrize("scale", [0.0003, 1.0, 300.0])
+def test_fp16_xcorr_with_silent_windows(scale):
+    ref = torch.tensor([[[0.25, -0.25, 0.5, 0.75], [0.0, 0.0, 0.0, 0.0]]])
+    ref = (scale * ref).half()
+    target = torch.nn.functional.pad(ref[:, :1], (5, 5))
+    expected = xcorr(target.float(), ref.float())
+
+    result = xcorr(target, ref)
+    assert result.dtype == torch.float16
+    assert torch.isfinite(result).all()
+    torch.testing.assert_close(result.float(), expected, atol=5e-4, rtol=1e-3)
