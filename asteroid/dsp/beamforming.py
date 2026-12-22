@@ -294,21 +294,16 @@ class GEVDBeamformer(Beamformer):
         e_values = torch.clamp(e_values, min=eps, max=1e6)
 
         #  Sort eigen values and vectors in descending-order
-        e_values = torch.diag_embed(torch.flip(e_values, [-1]))
+        e_values = torch.flip(e_values, [-1])
         e_vectors = torch.flip(e_vectors, [-1])
 
-        #  Force zero values for all GEV but the highest
+        #  SDW MWF gains in eigen space, zero for all GEV but the `rank` highest
+        gains = e_values / (e_values + self.mu)
         if self.rank:
-            e_values[..., self.rank :, :] = 0.0
+            gains[..., self.rank :] = 0.0
 
-        #  Compute bf vectors as SDW MWF filter  in eigen space
-        complex_type = e_vectors.dtype
-        ev_plus_mu = e_values + self.mu * torch.eye(e_values.shape[-1]).expand_as(e_values)
-        bf_vect = (
-            e_vectors
-            @ e_values.to(complex_type)
-            @ torch.linalg.inv(e_vectors @ ev_plus_mu.to(complex_type))
-        )
+        #  Compute bf vectors as SDW MWF filter: V @ diag(gains) @ V^(-1)
+        bf_vect = (e_vectors * gains[..., None, :]) @ torch.linalg.inv(e_vectors)
 
         return bf_vect[..., 0].permute(0, 2, 1)  # bfmm -> bfm -> bmf
 
@@ -345,7 +340,7 @@ def compute_scm(x: torch.Tensor, mask: torch.Tensor = None, normalize: bool = Tr
     """
     batch, mics, freqs, frames = x.shape
     if mask is None:
-        mask = torch.ones(batch, 1, freqs, frames)
+        mask = torch.ones(batch, 1, freqs, frames, device=x.device)
     if mask.ndim == 3:
         mask = mask[:, None]
 
