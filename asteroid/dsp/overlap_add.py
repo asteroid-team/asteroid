@@ -115,15 +115,14 @@ class LambdaOverlapAdd(torch.nn.Module):
 
             out.append(frame)
 
-        # apply windowing/scaling *after* _reorder_sources has been called, inplace.
-        for frame in out:
-            if self.use_window:
+        # apply windowing *after* _reorder_sources has been called, inplace.
+        if self.use_window:
+            for frame in out:
                 frame *= self.window.to(frame)
-            else:
-                frame /= self.window_size / self.hop_size
 
         out = torch.stack(out).reshape(n_chunks, batch * n_src, self.window_size)
         out = out.permute(1, 2, 0)
+        unfolded_shape = out.shape
 
         out = torch.nn.functional.fold(
             out,
@@ -132,6 +131,18 @@ class LambdaOverlapAdd(torch.nn.Module):
             padding=(self.window_size, 0),
             stride=(self.hop_size, 1),
         )
+        if not self.use_window:
+            # Divide by the actual number of frames covering each sample.
+            # window_size / hop_size is only that number when hop_size divides
+            # window_size; otherwise it amplitude-modulates the output.
+            counts = torch.nn.functional.fold(
+                torch.ones(unfolded_shape, dtype=out.dtype, device=out.device),
+                (n_frames, 1),
+                kernel_size=(self.window_size, 1),
+                padding=(self.window_size, 0),
+                stride=(self.hop_size, 1),
+            )
+            out = out / counts.clamp(min=1)
         return out.squeeze(-1).reshape(batch, n_src, -1)
 
     def forward(self, x):
@@ -282,10 +293,19 @@ class DualPathProcessing(nn.Module):
             stride=(self.hop_size, 1),
         )
 
-        # force float div for torch jit
-        x /= float(self.chunk_size) / self.hop_size
+        # Divide by the actual number of chunks covering each frame.
+        # chunk_size / hop_size is only that number when hop_size divides
+        # chunk_size; otherwise it amplitude-modulates the output.
+        counts = torch.nn.functional.fold(
+            torch.ones_like(to_unfold),
+            (output_size, 1),
+            kernel_size=(self.chunk_size, 1),
+            padding=(self.chunk_size, 0),
+            stride=(self.hop_size, 1),
+        )
+        x = x / counts.clamp(min=1)
 
-        return x.reshape(batch, chan, self.n_orig_frames)
+        return x.reshape(batch, chan, output_size)
 
     @staticmethod
     def intra_process(x, module):

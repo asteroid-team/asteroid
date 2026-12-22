@@ -26,3 +26,22 @@ def test_overlap_add_multichannel(window):
     oladd = LambdaOverlapAdd(nnet, n_src=1, window_size=64, window=window)
 
     assert_close(oladd(mix), nnet(mix))
+
+
+@pytest.mark.parametrize("window_size,hop_size", [(128, 48), (100, 30)])
+def test_overlap_add_hop_not_dividing_window(window_size, hop_size):
+    # Without a window, overlap-add of an identity network must reconstruct
+    # the input for any hop, including hops that do not divide the window.
+    mix = torch.randn(2, 1, 1000)
+    nnet = lambda x: x.unsqueeze(1)
+    oladd = LambdaOverlapAdd(nnet, 1, window_size, hop_size, window=None)
+    assert_close(oladd(mix), mix)
+
+
+@pytest.mark.parametrize("chunk_size,hop_size", [(10, 3), (16, 6), (8, 8)])
+def test_dual_path_fold_unfold_identity(chunk_size, hop_size):
+    from asteroid.dsp.overlap_add import DualPathProcessing
+
+    processing = DualPathProcessing(chunk_size, hop_size)
+    x = torch.randn(2, 3, 100)
+    assert_close(processing.fold(processing.unfold(x)), x)
