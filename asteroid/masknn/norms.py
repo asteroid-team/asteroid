@@ -92,14 +92,21 @@ class CumLN(_LayerNorm):
              :class:`torch.Tensor`: cumLN_x `[batch, channels, length]`
         """
         batch, chan, spec_len = x.size()
-        cum_sum = torch.cumsum(x.sum(1, keepdim=True), dim=-1)
-        cum_pow_sum = torch.cumsum(x.pow(2).sum(1, keepdim=True), dim=-1)
+        # Cumulative mean/variance are shift-invariant. Subtracting a
+        # reference (the first frame's mean) before accumulating avoids the
+        # catastrophic cancellation in E[x^2] - E[x]^2 when the activations
+        # have a large offset relative to their variance, which otherwise
+        # makes cum_var negative and the output NaN.
+        reference = x[:, :, :1].mean(dim=1, keepdim=True)
+        shifted = x - reference
+        cum_sum = torch.cumsum(shifted.sum(1, keepdim=True), dim=-1)
+        cum_pow_sum = torch.cumsum(shifted.pow(2).sum(1, keepdim=True), dim=-1)
         cnt = torch.arange(
             start=chan, end=chan * (spec_len + 1), step=chan, dtype=x.dtype, device=x.device
         ).view(1, 1, -1)
         cum_mean = cum_sum / cnt
-        cum_var = cum_pow_sum / cnt - cum_mean.pow(2)
-        return self.apply_gain_and_bias((x - cum_mean) / (cum_var + EPS).sqrt())
+        cum_var = (cum_pow_sum / cnt - cum_mean.pow(2)).clamp(min=0)
+        return self.apply_gain_and_bias((shifted - cum_mean) / (cum_var + EPS).sqrt())
 
 
 class FeatsGlobLN(_LayerNorm):
