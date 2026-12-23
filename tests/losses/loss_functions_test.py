@@ -93,6 +93,36 @@ def test_sisdr_and_mse_shape_checks(loss):
     assert_loss_checks_shape(multisrc, (3, 1000), arbitrary_last_dim, no_batch_ok)
 
 
+@pytest.mark.parametrize("sdr_type", ["snr", "sisdr", "sdsdr"])
+@pytest.mark.parametrize(
+    "loss_class, shape",
+    [
+        (sdr.PairwiseNegSDR, (2, 3, 1000)),
+        (sdr.SingleSrcNegSDR, (2, 1000)),
+        (sdr.MultiSrcNegSDR, (2, 3, 1000)),
+    ],
+)
+def test_sdr_losses_use_eps(loss_class, shape, sdr_type):
+    # A perfect estimate has no noise, so the ratio is energy / EPS.
+    eps = 1e-2
+    targets = torch.randn(*shape, dtype=torch.float64)
+    loss = loss_class(sdr_type, zero_mean=False, EPS=eps)(targets, targets)
+    energy = (targets**2).sum(-1)
+    noise = torch.zeros_like(energy)
+    if sdr_type != "snr":
+        # The projection of the target on itself is also stabilized by EPS.
+        scale = energy / (energy + eps)
+        if sdr_type == "sisdr":
+            noise = energy * (1 - scale) ** 2
+        energy = energy * scale**2
+    expected = -10 * torch.log10(energy / (noise + eps) + eps)
+    if loss_class is sdr.PairwiseNegSDR:
+        loss = torch.diagonal(loss, dim1=1, dim2=2)
+    elif loss_class is sdr.MultiSrcNegSDR:
+        expected = expected.mean(-1)
+    assert_close(loss, expected)
+
+
 @pytest.mark.parametrize("spk_cnt", [2, 3, 4])
 def test_dc(spk_cnt):
     embedding = torch.randn(10, 5 * 400, 20)
