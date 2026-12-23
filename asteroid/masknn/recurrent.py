@@ -472,8 +472,8 @@ class DPRNN(nn.Module):
         output = self.net_out(output) * self.net_gate(output)
         # Compute mask
         score = self.mask_net(output)
+        score = score.view(batch, self.n_src, self.out_chan, n_frames)
         est_mask = self.output_act(score)
-        est_mask = est_mask.view(batch, self.n_src, self.out_chan, n_frames)
         return est_mask
 
     def get_config(self):
@@ -572,8 +572,10 @@ class LSTMMasker(nn.Module):
     def forward(self, x):
         batch_size = x.shape[0]
         to_sep = self.bn_layer(x)
-        est_masks = self.masker(to_sep.transpose(-1, -2)).transpose(-1, -2)
-        est_masks = est_masks.view(batch_size, self.n_src, self.out_chan, -1)
+        # The last layer is the activation, which needs the source dimension.
+        score = self.masker[:-1](to_sep.transpose(-1, -2)).transpose(-1, -2)
+        score = score.reshape(batch_size, self.n_src, self.out_chan, -1)
+        est_masks = self.output_act(score)
         return est_masks
 
     def get_config(self):
