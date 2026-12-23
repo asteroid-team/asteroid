@@ -127,7 +127,7 @@ class SingleSrcNegSDR(_Loss):
         self.sdr_type = sdr_type
         self.zero_mean = zero_mean
         self.take_log = take_log
-        self.EPS = 1e-8
+        self.EPS = EPS
 
     def forward(self, est_target, target):
         if target.size() != est_target.size() or target.ndim != 2:
@@ -205,7 +205,7 @@ class MultiSrcNegSDR(_Loss):
         self.sdr_type = sdr_type
         self.zero_mean = zero_mean
         self.take_log = take_log
-        self.EPS = 1e-8
+        self.EPS = EPS
 
     def forward(self, est_targets, targets):
         if targets.size() != est_targets.size() or targets.ndim != 3:
