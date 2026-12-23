@@ -558,7 +558,7 @@ class LSTMMasker(nn.Module):
             self.bn_layer = CumLN(in_chan)
         self.masker = nn.Sequential(
             SingleRNN(
-                "lstm",
+                rnn_type,
                 in_chan,
                 hidden_size=hid_size,
                 n_layers=n_layers,

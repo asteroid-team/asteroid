@@ -53,3 +53,12 @@ def test_res_birnn(rnn_type, dropout):
     inp = torch.randn(batch, n_frames, n_units)
     out = model(inp)
     assert out.shape == (batch, n_frames, 2 * n_units)
+
+
+@pytest.mark.parametrize("rnn_type", ["LSTM", "GRU", "RNN"])
+def test_lstm_masker_rnn_type(rnn_type):
+    in_chan, n_src, n_frames = 20, 2, 30
+    masker = rec.LSTMMasker(in_chan, n_src, rnn_type=rnn_type, n_layers=2, hid_size=11)
+    assert isinstance(masker.masker[0].rnn, getattr(torch.nn, rnn_type))
+    out = masker(torch.randn(2, in_chan, n_frames))
+    assert out.shape == (2, n_src, in_chan, n_frames)
