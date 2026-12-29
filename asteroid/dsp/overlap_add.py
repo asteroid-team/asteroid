@@ -194,8 +194,8 @@ def _reorder_sources(
         # Mean normalization
         x = x - x.mean(-1, keepdim=True)
         y = y - y.mean(-1, keepdim=True)
-        # Negative mean Correlation
-        return -torch.sum(x.unsqueeze(1) * y.unsqueeze(2), dim=-1)
+        # Negative mean Correlation, of shape (batch, current sources, previous sources)
+        return -torch.sum(x.unsqueeze(2) * y.unsqueeze(1), dim=-1)
 
     # We maximize correlation-like between previous and current.
     pit = PITReorder(reorder_func)
