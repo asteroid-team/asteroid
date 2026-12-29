@@ -50,3 +50,30 @@ def test_consistency_broadcast_weights(dim, weights, shares):
     actual = mixture_consistency(mix, estimates, src_weights=torch.tensor(weights), dim=dim)
     assert_close(actual, mix[:, None, :] * torch.tensor(shares)[None, :, None])
     assert_close(actual.sum(dim), mix)
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.float32, torch.float64])
+def test_consistency_silent_and_quiet_estimates(dtype):
+    mix = torch.tensor([[4.0, 8.0], [4.0, 8.0]], dtype=dtype)
+    estimates = torch.zeros(2, 2, 2, dtype=dtype)
+    estimates[1, 0] = 1e-5
+    estimates.requires_grad_()
+
+    actual = mixture_consistency(mix, estimates)
+    assert actual.dtype == dtype
+    assert_close(actual[0], mix[0].expand(2, -1) / 2)
+    assert_close(actual[1, 0], mix[1])
+    assert_close(actual[1, 1], torch.zeros_like(mix[1]))
+    actual[:, 0].sum().backward()
+    assert torch.isfinite(estimates.grad).all()
+
+
+def test_consistency_zero_weights_per_frame():
+    mix = torch.tensor([[4.0, 8.0]])
+    estimates = torch.zeros(1, 2, 2)
+    weights = torch.tensor([[0.0, 0.0], [1.0, 3.0]], requires_grad=True)
+
+    actual = mixture_consistency(mix, estimates, src_weights=weights, dim=-1)
+    assert_close(actual, torch.tensor([[[2.0, 2.0], [2.0, 6.0]]]))
+    actual[..., 0].sum().backward()
+    assert torch.isfinite(weights.grad).all()
