@@ -41,12 +41,17 @@ class BaseScheduler(object):
         return {key: value for key, value in self.__dict__.items() if key != "optimizer"}
 
     def as_tensor(self, start=0, stop=100_000):
-        """Returns the scheduler values from start to stop."""
+        """Returns the scheduler values from start to stop.
+
+        The values are those of a scheduler that starts from scratch. The
+        state of this scheduler doesn't change.
+        """
+        state = self.state_dict()
         lr_list = []
-        for _ in range(start, stop):
-            self.step_num += 1
+        for step_num in range(start + 1, stop + 1):
+            self.step_num = step_num
             lr_list.append(self._get_lr())
-        self.step_num = 0
+        self.load_state_dict(state)
         return torch.tensor(lr_list)
 
     def plot(self, start=0, stop=100_000):  # noqa
@@ -136,8 +141,7 @@ class DPTNetScheduler(BaseScheduler):
         self.epoch = 0
 
     def _get_lr(self):
-        if self.step_num % self.steps_per_epoch == 0:
-            self.epoch += 1
+        self.epoch = self.step_num // self.steps_per_epoch
 
         if self.step_num > self.warmup_steps:
             # exp decaying
