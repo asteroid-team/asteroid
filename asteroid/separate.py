@@ -106,11 +106,22 @@ def torch_separate(model: Separatable, wav: torch.Tensor, **kwargs) -> torch.Ten
     out_wavs = separate_func(wav, **kwargs)
 
     # FIXME: for now this is the best we can do.
-    out_wavs *= wav.abs().sum() / (out_wavs.abs().sum())
+    out_wavs *= _get_output_scale(wav, out_wavs)
 
     # Back to input device (and numpy if necessary)
     out_wavs = out_wavs.to(input_device)
     return out_wavs
+
+
+def _get_output_scale(wav: torch.Tensor, out_wavs: torch.Tensor) -> torch.Tensor:
+    """Gain that gives the outputs the level of the input, for each batch item."""
+    # Only 3D inputs are batched: [batch, n_chan, time]
+    start_dim = 1 if wav.ndim == 3 else 0
+    wav_level = wav.abs().sum(dim=tuple(range(start_dim, wav.ndim)))
+    out_level = out_wavs.abs().sum(dim=tuple(range(start_dim, out_wavs.ndim)))
+    # Silent outputs stay silent, instead of being divided by zero.
+    scale = wav_level / out_level.masked_fill(out_level == 0, 1)
+    return scale.reshape(scale.shape + (1,) * (out_wavs.ndim - scale.ndim))
 
 
 def numpy_separate(model: Separatable, wav: np.ndarray, **kwargs) -> np.ndarray:

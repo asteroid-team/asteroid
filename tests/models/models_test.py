@@ -76,6 +76,37 @@ def test_separate_mono_waveform_rejects_multichannel_model():
         model.separate(torch.ones(800))
 
 
+def _small_convtasnet():
+    torch.manual_seed(0)
+    return ConvTasNet(
+        n_src=2, n_repeats=1, n_blocks=1, bn_chan=8, hid_chan=4, skip_chan=4, n_filters=8
+    ).eval()
+
+
+def test_separate_batch_matches_single_items():
+    """The level of an output must not depend on the other items of the batch."""
+    model = _small_convtasnet()
+    wavs = torch.randn(3, 1, 800) * torch.tensor([1.0, 0.1, 0.01])[:, None, None]
+    expected = torch.cat([model.separate(wav[None]) for wav in wavs])
+    out = model.separate(wavs)
+    assert_close(out, expected)
+    assert_close(out.abs().sum((1, 2)), wavs.abs().sum((1, 2)))
+
+
+@pytest.mark.parametrize("shape", [(800,), (1, 800), (1, 1, 800), (2, 1, 800)])
+def test_separate_silence(shape):
+    wav = torch.zeros(shape)
+    if len(wav) == 2:
+        wav[0] = torch.randn(1, 800)  # Only the second item is silent
+    out = _small_convtasnet().separate(wav)
+    assert torch.isfinite(out).all()
+    if len(wav) == 2:
+        assert out[0].abs().sum() > 0
+        assert out[1].abs().sum() == 0
+    else:
+        assert out.abs().sum() == 0
+
+
 def test_convtasnet_sep():
     nnet = ConvTasNet(
         n_src=2,
