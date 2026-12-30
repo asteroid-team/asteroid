@@ -1,3 +1,5 @@
+import pytest
+import torch
 from torch import nn, optim
 from torch.utils import data
 from pytorch_lightning import Trainer
@@ -68,3 +70,38 @@ def test_dptnet_scheduler():
     trainer.fit(system)
     # Test `as_tensor` for `plot`
     scheduler["scheduler"].as_tensor()
+
+
+def _make_scheduler(name):
+    optimizer = optim.SGD([nn.Parameter(torch.zeros(1))], lr=1.0)
+    if name == "noam":
+        return NoamScheduler(optimizer, d_model=10, warmup_steps=20)
+    return DPTNetScheduler(optimizer, d_model=10, steps_per_epoch=6, warmup_steps=20)
+
+
+def _run(scheduler, n_steps):
+    lrs = []
+    for _ in range(n_steps):
+        scheduler.step()
+        lrs.append(scheduler.optimizer.param_groups[0]["lr"])
+    return torch.tensor(lrs)
+
+
+@pytest.mark.parametrize("name", ["noam", "dptnet"])
+@pytest.mark.parametrize("n_steps_before", [0, 45])
+def test_as_tensor_keeps_state(name, n_steps_before):
+    """Looking at the schedule must not change the learning rates used in training."""
+    expected = _run(_make_scheduler(name), 100)
+    scheduler = _make_scheduler(name)
+    _run(scheduler, n_steps_before)
+    state = scheduler.state_dict()
+
+    torch.testing.assert_close(scheduler.as_tensor(stop=100), expected)
+    assert scheduler.state_dict() == state
+    torch.testing.assert_close(_run(scheduler, 100 - n_steps_before), expected[n_steps_before:])
+
+
+@pytest.mark.parametrize("name", ["noam", "dptnet"])
+def test_as_tensor_start(name):
+    expected = _run(_make_scheduler(name), 100)
+    torch.testing.assert_close(_make_scheduler(name).as_tensor(30, 100), expected[30:])
