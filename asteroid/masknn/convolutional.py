@@ -376,7 +376,7 @@ class TDConvNetpp(nn.Module):
                     residual, skip = tcn_out
                     skip_connection = skip_connection + skip
                 else:
-                    residual, _ = tcn_out
+                    residual = tcn_out
                 # Initialized exp decay scale factor TDCNpp for residual connections
                 scale = self.scaling_param[r, x - 1] if x > 0 else 1.0
                 residual = residual * scale
