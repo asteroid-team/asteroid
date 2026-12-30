@@ -173,12 +173,14 @@ class DAMPVSEPSinglesDataset(torch.utils.data.Dataset):
             audio_sources[source] = x
 
         # Prepare targets and mixture
+        # The remix contains every source, including those that are not targets.
+        remix = torch.stack(list(audio_sources.values())).sum(0)
         audio_sources = torch.stack(
             [wav for src, wav in audio_sources.items() if src in self.target], dim=0
         )
 
         if self.mixture == "remix":
-            audio_mix = audio_sources.sum(0)
+            audio_mix = remix
         else:
             audio_mix = self._load_audio(
                 self.root_path / self.tracks[perf]["original_mix"],
